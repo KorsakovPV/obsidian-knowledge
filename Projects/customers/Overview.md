@@ -1,7 +1,7 @@
 ---
 project: customers
 created: 2026-08-05
-updated: 2026-08-05
+updated: 2026-12-15
 tags: [project, backend, fastapi]
 ---
 
@@ -79,6 +79,7 @@ make format    # isort, black, flake8
 
 ## Оглавление
 
+- [[Перенос стаффера между клиентами]] — дежурство, ITSM и SQL с сохранением UUID.
 - [[Architecture]] — структура приложения, модель данных, адаптеры, воркеры.
 - [[API]] — эндпоинты v1, поиск, фильтры, аутентификация.
 

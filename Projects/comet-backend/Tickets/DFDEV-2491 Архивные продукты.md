@@ -5,7 +5,7 @@ updated: 2026-10-13
 tags: [project, ticket, products, archive, classifier]
 ---
 
-# DFDEV-2491 — архивные продукты
+# DFDEV-2491 Архивные продукты
 
 #project #ticket
 

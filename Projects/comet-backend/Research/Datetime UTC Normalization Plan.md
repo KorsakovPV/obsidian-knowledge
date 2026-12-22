@@ -1,14 +1,16 @@
 ---
 project: comet-backend
 created: 2026-08-11
-updated: 2026-09-08
+updated: 2026-12-11
 source: docs/datetime_utc_normalization_plan.md
 tags: [project, research, datetime, utc, api-contract]
 ---
 
-# План правок: единый aware-UTC формат datetime во всех ответах API
+# Datetime UTC Normalization Plan
 
-#research #datetime #utc
+## План правок: единый aware-UTC формат datetime во всех ответах API
+
+#project #research #datetime #utc
 
 Связано: [[Overview]], [[API]].
 

@@ -1,15 +1,20 @@
 ---
 project: comet-backend
 created: 2026-07-21
-updated: 2026-09-24
+updated: 2026-12-11
 source: docs/lkm_role_model.md
 source_pdf: Attachments/БТ02_ Ролевая модель - Datafort DEV - Confluence.pdf
 tags: [project, research, lkm, permissions, rbac]
 ---
 
-# ЛКМ: Ролевая модель — Архитектурный анализ
+# LKM Role Model
+
+## ЛКМ: Ролевая модель — Архитектурный анализ
 
 #research #project
+
+> [!info] Сверка с кодом 11.12.2026
+> В Комете есть роль отдела поддержки продаж (`opp`). Право `edit_kp_prices` отделено от `create_kp`, а право `revoke_client_price` управляет снятием PPL. Для коммерческого директора, финансового директора и юриста действует ограничение в один сотрудник на роль. Актуальное описание — в [[Architecture]] и [[Цены и согласование КП]]. Ниже сохранён первоначальный анализ БТ 02.
 
 > [!note] PDF и состояние реализации
 > Эта заметка переносит БТ02 из PDF [[БТ02_ Ролевая модель - Datafort DEV - Confluence.pdf]].

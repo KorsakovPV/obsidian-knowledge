@@ -1,17 +1,19 @@
 ---
 project: comet-backend
 created: 2026-08-04
-updated: 2026-08-11
+updated: 2026-12-11
 source: docs/deal_contract_selection.md
 tags: [project, research, deal, contracts, customers, bt03]
 ---
 
 # Deal Contract Selection
 
-#research #deal #contracts
+#project #research #deal #contracts
 
 Связано: [[DFDEV-2257 Deal Contract Selection]], [[API]], [[Domain Model]],
 [[Offer Actions Rules]].
+
+## Договор сделки: выбор при создании и тип договора (DFDEV-2257)
 
 Договор сделки: выбор при создании и вычисляемый тип договора (DFDEV-2257).
 Постановка: БТ03 «Функционал управления сделками», раздел «Создание новой сделки».

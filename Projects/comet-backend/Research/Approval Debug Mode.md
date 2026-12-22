@@ -1,14 +1,14 @@
 ---
 project: comet-backend
 created: 2026-08-04
-updated: 2026-08-05
+updated: 2026-12-16
 source: docs/approval_debug_mode.md
 tags: [project, research, approval, debug, testing]
 ---
 
 # Approval Debug Mode
 
-#research #approval #debug
+#project #research #approval #debug
 
 Связано: [[Architecture]], [[Sequential KP Approval]], [[LKM Role Model]].
 
@@ -88,8 +88,15 @@ APP_DEBUG_EMAIL_REDIRECT=True
 
 ## Где какой контур
 
-| Namespace / конфигмапа | `APP_DEBUG` | `APP_DEBUG_EMAIL_REDIRECT` | Переадресация и послабление |
+Сверка с `k8s/configmaps/` и `AppSettings` от 16.12.2026. Таблица показывает результат при отсутствии других переопределений. Закомментированное значение не задаёт переменную. По умолчанию `debug_email_redirect=True`.
+
+| ConfigMap (суффикс имени файла) | `APP_DEBUG` | `APP_DEBUG_EMAIL_REDIRECT` | Переадресация и послабление |
 | --- | --- | --- | --- |
 | `comet-backend-test` | `True` | `True` | включены |
-| `comet-backend-stage` | `True` | `False` (явно) | выключены — письма живым людям |
-| `comet-backend` (прод) | `False` | `False` (явно) | выключены |
+| `comet-back-test-gw` | `True` | по умолчанию | включены |
+| `comet-backend-stage` | `True` | по умолчанию | включены |
+| `comet-back-stage-gw` | `True` | `False` | выключены |
+| `comet-backend` | `False` | `False` | выключены |
+| `comet-back-gw` | `False` | по умолчанию | выключены |
+
+Для проверки реальной доставки нужно сверить оба флага в окружении работающего API. В частности, конфигурации stage отличаются.

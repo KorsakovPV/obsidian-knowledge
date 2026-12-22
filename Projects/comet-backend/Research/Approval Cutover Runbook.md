@@ -1,15 +1,17 @@
 ---
 project: comet-backend
 created: 2026-07-28
-updated: 2026-09-08
+updated: 2026-12-11
 source: docs/approval_cutover_runbook.md
 status: historical
 tags: [project, research, approval, runbook, migration, historical]
 ---
 
-# Runbook: cutover согласований на stage workflow (Ticket 12) — ВЫПОЛНЕН, АРХИВ
+# Approval Cutover Runbook
 
-#research #approval #runbook #historical
+## Runbook: cutover согласований на stage workflow (Ticket 12) — ВЫПОЛНЕН, АРХИВ
+
+#project #research #approval #runbook #historical
 
 Связано: [[Sequential KP Approval]], [[Sequential KP Approval Tickets]], [[Architecture]],
 [[Domain Model]].

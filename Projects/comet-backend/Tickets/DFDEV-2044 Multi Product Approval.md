@@ -7,6 +7,8 @@ tags: [project, ticket, approval, order-processing]
 
 # DFDEV-2044 Multi Product Approval
 
+#project
+
 Дефект: в сделке с несколькими продуктами после согласования и имплементации в ОП
 появлялось несколько заказов, но согласованным был **только один**.
 

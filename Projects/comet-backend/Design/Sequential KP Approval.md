@@ -6,7 +6,9 @@ source: docs/lkm_role_model.md
 tags: [project, design, approval, lkm, rbac]
 ---
 
-# Последовательное согласование КП
+# Sequential KP Approval
+
+## Последовательное согласование КП
 
 #project #design #approval #lkm #rbac
 

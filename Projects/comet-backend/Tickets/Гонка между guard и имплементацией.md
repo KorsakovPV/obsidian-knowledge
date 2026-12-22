@@ -1,13 +1,19 @@
 ---
 project: comet-backend
 created: 2026-08-17
+updated: 2026-12-16
 tags: [project, ticket, approval, order-processing]
 ---
 
 # Гонка между guard и имплементацией
 
+#project
+
 Задача заведена по замечанию внешнего ревью ПР по [[DFDEV-2044 Multi Product Approval]].
 Приоритет P1, но чинится рефакторингом, а не патчем, поэтому вынесена отдельно.
+
+> [!info] Состояние на 16.12.2026
+> Ниже зафиксирован исходный сценарий. Сейчас `OfferImplementationService.create_for_deal` использует блокировку по сделке, а `ApprovalSubjectGuard` проверяет `post_started_at`. Для записи оффера проверка и перестроение согласования выполняются в одной транзакции под блокировкой сделки. Детали в [[Architecture]].
 
 ## Суть
 

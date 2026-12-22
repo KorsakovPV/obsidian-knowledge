@@ -1,7 +1,7 @@
 ---
 project: service-catalog
 created: 2026-08-20
-updated: 2026-10-21
+updated: 2026-11-12
 tags: [project, architecture, django]
 ---
 
@@ -87,6 +87,10 @@ Product → GroupProductTechParams → ProductTechParams
   `tariff_group_ids`, `depend_on_ids` (`ArrayField`) и правила связи
   (`one_from` / `all`), `field_validation` (regex), `itsm_key` для передачи в
   ITSM.
+
+`Product` хранит `archived_at`, `previous_version` и `root`; создание новой
+версии архивирует исходный продукт и копирует его дерево с новыми id, сохраняя
+ссылки на те же тарифы. Подробности — [[Версии продуктов]].
 
 Карточка продукта в админке рендерит 4 уровня вложенных инлайнов
 (`nested_admin`). Из-за этого в `settings.py` поднят
@@ -205,7 +209,8 @@ Product → GroupProductTechParams → ProductTechParams
 
 `app/admin.py` собирает кастомный `ADLoginAdminSite` с формой входа через AD
 (`app/forms`) и регистрирует модели garpix_notify. `classifier/admin.py` —
-админки тарифов и справочников, импорт/экспорт продуктов и Excel-формы.
+админки тарифов и справочников, импорт/экспорт продуктов, Excel-формы и
+создание новой версии продукта через POST в карточке продукта.
 
 ## Фоновые задачи и кэш
 
@@ -214,6 +219,10 @@ Product → GroupProductTechParams → ProductTechParams
   ручной сброс — экшены `drop_cache` / `drop_all_cache` в
   `ProductListViewSet`. Утилиты кэша — `classifier/utils.py`
   (`cache_response`, `update_cache`).
+- Дерево продукта в Redis хранится по ключу `Product:v4:<generation>:<id>` с
+  TTL 3600 секунд (`classifier/services/product_cache.py`). Смена поколения
+  после коммита делает прежние ключи неактуальными; при создании версии
+  пересборка ставится одной задачей.
 
 ## Прочие утилиты
 

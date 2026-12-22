@@ -5,7 +5,7 @@ updated: 2026-09-28
 tags: [project, ticket, deals, api, pagination, filters]
 ---
 
-# DFDEV-2561 — список сделок для рабочего места менеджера
+# DFDEV-2561 Список сделок — рабочее место менеджера
 
 #project #ticket #deals #api
 

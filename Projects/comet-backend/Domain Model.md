@@ -1,7 +1,7 @@
 ---
 project: comet-backend
 created: 2026-06-25
-updated: 2026-09-29
+updated: 2026-12-16
 tags: [project, domain, database, sqlalchemy]
 ---
 
@@ -13,16 +13,23 @@ tags: [project, domain, database, sqlalchemy]
 PostgreSQL. Ниже основные таблицы и связи. Бизнес-смысл сущностей см. в [[Overview]],
 процессы — в [[Architecture]].
 
+`FolderModel` из [[DFDEV-3145 План реализации]] и `DealItemModel` из
+[[DFDEV-3148 План реализации]] добавлены локально. `DealModel.folder_id` обязателен.
+`OfferModel.deal_id` остаётся владельцем оффера; одна строка `DealItem` может
+ссылаться на оффер, принадлежащий более ранней сделке той же папки.
+
 ## Связи (кратко)
 
 ```
-Deal 1───* Approval (версии; ровно одна is_current)
-  │            ├──* ApprovalStage ──* ApprovalStageToken ──* ApprovalStageNotification ──* Delivery
-  │            │                   └─* ApprovalStageDecisionRequest / ApprovalStageMutationRequest
-  │            ├──* ApprovalStageEvent   (ordered audit по sequence)
-  │            └──* OfferImplementation  (по одному на offer одобренного snapshot)
-  ├──* Offer 1───0..1 OfferOrder  (заказ в ОП)
-  └──* DealAttachment
+Folder 1───* Deal 1───* Approval (версии; ровно одна is_current)
+               ├──* ApprovalStage ──* ApprovalStageToken ──* ApprovalStageNotification ──* Delivery
+               │                   └─* ApprovalStageDecisionRequest / ApprovalStageMutationRequest
+               ├──* ApprovalStageEvent   (ordered audit по sequence)
+               ├──* OfferImplementation  (по одному на offer одобренного snapshot)
+               ├──* DealItem *───1 Offer 1───0..1 OfferOrder  (заказ в ОП)
+               ├──* Offer  (сделка-владелец)
+               ├──0..1 DealPresale
+               └──* DealAttachment
 
 PreTariff 1───* PreTariffComment
           1───* PreTariffAttachment
@@ -35,19 +42,33 @@ LkmUser / LkmRole / LkmPermission  (ролевая модель ЛКМ)
 служебные таблицы cutover удалены миграцией
 `2026_08_06_..._drop_legacy_approval_contract.py`.
 
+## Folder — `folder`
+
+Одна папка для каждой старой сделки после миграции. Новая папка создаётся в одной
+транзакции с первой сделкой. Поля `client_id`, nullable `contract_id`/`contract_type`,
+nullable `pair_folder_id`, `is_closed`, nullable `closed_by_user_id`/`closed_at`.
+При переводе из теста в коммерческую эксплуатацию `deal_iteration_approval.py` создаёт или использует парную папку. Обработка изменений может закрыть папку после завершения обслуживания.
+
+### Подключение цепочки ОП
+
+`order_installation` хранит уникальный `installation_id`, `client_id`, `source_order_id`, `current_order_id` и ссылку на `folder_id`. Исходный и текущий заказы могут различаться. Порядок подключения описан в [[API]].
+
 ## Deal — `deal`
 
 Коммерческое предложение (сделка).
 
-- `client_id`, `contract_id?`, `region_id` — UUID заказчика / договора / региона.
+- `folder_id` → `folder` обязателен; `client_id`, `contract_id?`, `region_id` — UUID заказчика / договора / региона.
   `contract_id` проставляется при создании сделки и после этого не меняется:
   передан фронтом — сделка коммерческая, не передан — подставляется тестовый
   (`TST*`) договор клиента. Тип договора **не хранится**, он вычисляется по номеру
   договора из customers (см. [[Deal Contract Selection]]).
-- `title`, `description?`.
+- `prev_deal_id` связывает последовательные сделки. `source_approved_deal_id` указывает на согласованную сделку-источник. `is_open_draft` и `is_order_source` различают текущий черновик и исходную сделку из ОП.
+- `title`, `description?`, `customer_task`, `discount_justification` и `internal_recommendation`. В полях `proposal_*` хранятся получатель, срок действия, расчётный период, условия оплаты, дата начала оказания услуг и индивидуальные условия.
+- Для Битрикс24 хранятся `bitrix_deal_id`, `bitrix_company_id`, обязательные `bitrix_city_id` и `bitrix_segment_id`. Пара `external_crm` и `external_crm_deal_id` описывает внешнюю CRM.
+- `working_manager_id` указывает на рабочего менеджера. `kp_ready_approval_hash` связывает готовность КП с конкретным состоянием сделки.
 - `seller` — организатор продаж, enum `Seller`: `datafort` | `vimpelcom`.
 - `staffers_contractor`, `staffers_customer`, `staffers_partner_customer` —
-  списки UUID сотрудников.
+  списки UUID сотрудников. Правила выбора и источники описаны в [[Контакты сделки]].
 - `number` — порядковый номер сделки; `deal_date`, `created_by`, `updated_by?`.
 - `manager_id?` → `lkm_users` — доверенный ответственный менеджер. Для новой сделки
   назначается текущему LKM-пользователю; legacy-строки заполняются только при
@@ -56,7 +77,8 @@ LkmUser / LkmRole / LkmPermission  (ролевая модель ЛКМ)
   время последнего пользовательского изменения. Обе ссылки nullable и используют
   `ON DELETE SET NULL`; строковые `created_by`/`updated_by` остаются display-fallback,
   но не участвуют в `scope=my`.
-- Связи: `offers` (cascade delete-orphan), `attachments`, `approvals`, `manager`,
+- Связи: `offers` (собственные офферы), `items` (состав через `DealItem`),
+  `attachments`, `approvals`, `manager`,
   `last_changed_by_user`.
 
 Список `GET /deals` использует отдельный облегчённый контракт, а не полную ORM-модель.
@@ -66,20 +88,20 @@ LkmUser / LkmRole / LkmPermission  (ролевая модель ЛКМ)
 flat rate и usage based без one time. Подробнее —
 [[DFDEV-2561 Список сделок — рабочее место менеджера]].
 
+## DealPresale — `deal_presale`
+
+На сделку допускается одна запись с уникальным `deal_id`. В ней раздельно хранятся создатель, пригласивший сотрудник, назначенный Pre-Sale и прежние участники (`previous_user_ids`). Состояния — `requested`, `compensating`, `assigned`, `handed_off`, `failed`. При передаче сохраняются `finished_at`, `handoff_bitrix_stage` и `handoff_subject_hash`. Условия передачи и доступ к изменению цен описаны в [[Architecture]] и [[Цены и согласование КП]].
+
 ## Offer — `offer`
 
-Оффер: один продукт = один бланк заказа. Принадлежит сделке.
+Оффер: один продукт = один бланк заказа. Принадлежит сделке-владельцу, но может
+входить в состав последующих сделок через `DealItem`.
 
 - `product_id` (int) — продукт/услуга; `deal_id` → `deal`.
 - `technical_parameters` (JSONB), `tariffs` (JSONB) — тех. параметры и тарифы бланка заказа.
-  Тариф хранит присланные клиентом `pk`, `quantity`, `price` (цена продажи),
-  `partner_client_price` (цена конечного потребителя), `group_code` и рассчитанные
-  сервером `base_price`, `base_price_source`, `discount_percent`. Эти поля нужны legacy
-  процентной модели. В режиме `price_levels` клиент не присылает и Offer не хранит
-  доверенную шкалу GPL/L1–L3: сервер загружает её из service-catalog перед перестроением,
-  проверяет право на ценовой диапазон и фиксирует использованные значения в snapshot
-  версии согласования. См. [[Discount Base and Personal Price]] и
-  [[DFDEV-2555 Уровни цен тарифов]].
+  Строка тарифа содержит `pk`, `quantity`, `group_code`, при необходимости `pre_tariff_id`, цену продажи `price` и цену клиента `partner_client_price`. Сервер может вычислить вторую цену по первой с учётом продавца. Поля `base_price`, `base_price_source` и `discount_percent` допускают `null`, в частности у SOR в режиме `price_levels`.
+- `source_order_snapshot` хранит исходный состав импортированного заказа. При расчёте роста количества используется `tariffs` из этого снимка или из исходного оффера.
+- Авторитетную шкалу GPL/L1–L3 сервер получает из классификатора. L4 определяется расчётом. Применённые значения фиксируются в версии согласования. См. [[Цены и согласование КП]].
 - `created_by`, `updated_by?`.
 - Связи: `deal`, `order` (0..1, `OfferOrder`). Offer-level связи с `approval` больше
   нет — согласование принадлежит сделке.
@@ -88,6 +110,16 @@ flat rate и usage based без one time. Подробнее —
   сделки — см. [[Offer Order Status]].
 - `special_conditions?` — nullable особые условия КП; передаются без преобразований
   в создаваемый заказ ОП.
+
+## DealItem — `deal_item`
+
+Строка состава конкретной сделки: `deal_id`, `offer_id`, nullable `prev_offer_id`,
+`change_type` и nullable реквизиты расформирования/перевода (`billing_stop_date`,
+`staffer_ids`, `signatory_ids`, `target_contract_id`, `target_contract_number`).
+Уникальна пара `(deal_id, offer_id)`; ссылки на офферы защищены FK с `ON DELETE RESTRICT`.
+Миграция DFDEV-3148 создала по строке `new` для каждого существующего оффера.
+`prev_offer_id` связывает новый оффер с предыдущим при изменении услуги; отдельного
+`service_chain_id` нет. Для подключённой цепочки используются `installation_id` и `source_order_id`. Дата технической готовности хранится в `date_of_technological_readiness_of_services`. События строки записываются в `deal_item_event`. Команды изменения, перевода, расформирования и отмены перечислены в [[API]].
 
 ## Approval — `approval`
 
@@ -100,8 +132,8 @@ flat rate и usage based без one time. Подробнее —
 - Предмет согласования: `subject_snapshot` (JSONB со сделкой и всеми офферами),
   `subject_hash`, `route_context` (выбранная `discount_model`, триггеры маршрута,
   версии builder-а и `STAGE_ORDER`). Для `legacy_percent` контекст содержит максимальную
-  процентную скидку и источник. Для `price_levels` snapshot содержит серверный блок
-  `pricing` с GPL/L1–L3, сравниваемой ценой, персональной ценой и рассчитанным уровнем.
+  процентную скидку и источник. Для `price_levels` расчёт сохраняется в `route_context.pricing` и `subject_snapshot.pricing`. Версия блока — 2. В `tariffs[]` указаны GPL, L1–L3, защита, PPL, сравниваемая цена, `previous_quantity`, `quantity_increased`, `personal_price_applied`, `is_sor`, `required_level` и `strict_without_levels`. Сводные `has_sor`, `has_discount`, `required_level` и `strict_without_levels` позволяют объяснить выбор стадий всего КП. У строгого маршрута без шкалы может отсутствовать номер уровня.
+- `route_context.kp_attachment_id` закрепляет файл КП для уведомлений. Явное `null` означает отсутствие вложения. В старых версиях ключ может отсутствовать.
 - `status` (`ApprovalStatus`):
   `draft` | `pending` | `blocked` | `answered` | `canceled` | `not_required`.
 - `decision?` (`ApprovalDecision`): `approve` | `reject`; `decision_comment?`.
@@ -116,7 +148,7 @@ flat rate и usage based без one time. Подробнее —
   согласований остались и читаются через `GET /deals/{deal_id}/approvals`.
 - Связи: `stages` (сортировка по `position`), `events` (сортировка по `sequence`).
 - Маршрут строится либо по максимальной процентной скидке (`legacy_percent`), либо по
-  максимальному требуемому уровню GPL/L1–L3 (`price_levels`) среди всех offers сделки.
+  наиболее строгому требованию по всем позициям (`price_levels`, L1–L4, скидка без шкалы и SOR).
   Особые условия любого offer независимо добавляют обязательную цепочку
   `product_owner → lawyer`; предтариф независимо требует финансового директора.
 - После `start` snapshot неизменяем; повторное согласование создаёт следующую version,
@@ -127,7 +159,7 @@ flat rate и usage based без one time. Подробнее —
 Явная стадия последовательного согласования.
 
 - `approval_id` → `approval`, `stage_code` (`ApprovalStageCode`):
-  `presale` | `lead` | `sales_director` | `finance_director` | `product_owner` | `lawyer`.
+  `presale` | `lead` | `sales_director` | `finance_director` | `product_owner` | `lawyer` | `validate_bz`.
 - `position` — порядковый номер стадии внутри approval; `required_permission` — permission,
   необходимая для закрытия стадии.
 - `status` (`ApprovalStageStatus`): `waiting` | `pending` | `approved` | `rejected` |
@@ -198,8 +230,9 @@ stage несколько delivery rows относятся к одной notifica
 - `approval_id` → `approval`, `deal_id`, `offer_id`, `approval_version`, `subject_hash?`.
 - `external_approval_id` — детерминированный UUIDv5 от пары `(approval_id, offer_id)`:
   ключ идемпотентности заказа в ОП.
-- `status` (`pending` | `succeeded` | `failed`), `attempts`, `last_error?`,
-  `order_id?`, `order_number?`, `order_status?`, `succeeded_at?`.
+- `status` принимает `pending`, `succeeded`, `failed` или `unknown`. Внутренний `source_conflict` отображается как `failed` с запретом повтора, `history_conflict` как `unknown`. Записи `superseded` исключаются из активной обработки.
+- `post_started_at` отмечает начало отправки, `post_rejected` — подтверждённое отклонение. `attempts` считает попытки. В ветке `DFDEV-3254` при чтении `last_error` в [[API]] допускаются только известные сообщения Кометы. Исторические записи в базе сохранены.
+- `order_id`, `order_number`, `order_status` и `succeeded_at` описывают результат. Для служебного расформирования теста при переводе есть `test_disbandment_order_id`, `test_disbandment_order_number` и `test_disbandment_order_status`. Время следующей проверки зависит от состояния. См. [[Фоновые задачи и миграции]].
 - Ограничения: уникальны `(approval_id, offer_id)` и `external_approval_id`.
 
 ## OfferOrder — `offer_order`
@@ -207,10 +240,7 @@ stage несколько delivery rows относятся к одной notifica
 Связь оффера с заказом во внешней системе ОП (Order Processing).
 
 - `offer_id` → `offer`, `order_id` (UUID в ОП), `order_number`, `order_status?`.
-- `synced_at?` — когда статус БЗ последний раз успешно прочитан из ОП. Статус читается
-  на каждый запрос сделки, а сохранённое значение служит фоллбеком при недоступном ОП;
-  по `synced_at` фронт отличает живое значение от устаревшего. `NULL` — из ОП ни разу
-  не перечитывали.
+- `synced_at?` — время сохранённой синхронизации статуса. Чтение карточки запрашивает актуальные данные у ОП. При недоступности используется сохранённый статус. Отдельная задача Taskiq обновляет `order_status` и `synced_at` при изменении статуса. Время последнего запуска задачи нельзя определять по этому полю.
 - `kp_phase_code?`, `kp_phase_at?` — снимок КП-фазы оффера на момент создания заказа,
   первая точка мини-таймлайна. Хранится только код: подпись и вид выводятся при отдаче.
 - Тип заказа и заголовок статуса **не хранятся**: они приходят из ОП вместе со статусом.
@@ -218,25 +248,17 @@ stage несколько delivery rows относятся к одной notifica
 
 ## DealAttachment — `deal_attachment`
 
-Вложение сделки (файл в S3) — фактически **файл КП**: он один на сделку, отдельного
-признака нет.
+У сделки может быть несколько файлов в S3. В таблице хранятся `deal_id`, `file_name`, `storage_key`, `content_type`, `size` и `uploaded_by`.
 
-- `deal_id` → `deal`, `file_name`, `storage_key` (ключ в S3), `content_type?`,
-  `size?`, `uploaded_by?`.
-- Хранится последняя версия: загрузка нового файла заменяет прежний
-  (`DealAttachmentService.create` удаляет старые вложения после успешной записи
-  нового, в порядке «запись БД → объект S3»; версионирование — отдельным тикетом
-  [[KP File Versioning]]). Из-за включённого bucket versioning в MinIO старые
-  объекты физически переживают удаление (noncurrent за delete-маркером), но со
-  строкой БД теряется `storage_key` — приложение их не видит.
-  «Текущее КП» — последнее вложение сделки (`get_latest_by_deal_id`, тай-брейк по
-  `id` при равных `created_at`); его же outbox worker прикладывает к письмам стадий
-  согласования, а задачи согласующего отдают полем `kp_attachment`.
-- Замена и удаление идут под `SELECT ... FOR UPDATE` строки сделки и запрещены при
-  активном согласовании (`pending`/`blocked` → 409 `approval_subject_locked`):
-  файл зафиксирован, как и snapshot-поля самой сделки. Ограничения БД «одно
-  вложение на сделку» нет сознательно — оно противоречило бы будущему
-  версионированию; сериализацию конкурентных загрузок даёт та же блокировка.
+- `is_kp` выделяет файл коммерческого предложения. `kp_subject_hash` связывает его с составом сделки. `latest_kp` выбирает последний файл с этим признаком.
+- При обновлении КП удаляются только незакреплённые старые файлы КП. Файлы, на которые ссылаются зафиксированные согласования, сохраняются. Обычные вложения не заменяются при загрузке КП.
+- `can_preview` и `preview_sha256` описывают результат проверки PDF и контрольную сумму. Доступность исходного файла и возможность предпросмотра проверяются отдельно. См. [[API]] и [[KP File Versioning]].
+- `attachment_group` объединяет обычные вложения по назначению. Для файла КП группа не задаётся.
+
+## Скан оффера и история версии
+
+- `OfferAttachmentModel` хранит ссылку на оффер, ключ объекта в S3, имя файла, SHA-256, тип, размер и автора. Удаление скана отмечается в `deleted_at`. Скан относится к офферу, файл КП относится к сделке.
+- `OfferVersionHistoryModel` сохраняет `offer_id`, `product_id`, `product_line_id` и JSONB-снимок `snapshot`. Операции перехода на актуальную версию собраны в [[API]].
 
 ## PreTariff — `pre_tariff` (+ события, комментарии и вложения)
 
@@ -299,20 +321,16 @@ marker только у `approved` со ссылкой на классифика�
 
 ## ClientPrice — `client_price`
 
-Индивидуальная цена клиента на тариф. Не журнал покупок, а **право**: продажа по цене не
-ниже персональной открывает ворота, обнуляет скидку и снимает согласование.
+Действующая персональная цена клиента на тариф (PPL). В `price_levels` она освобождает от повторного согласования обычной скидки при цене от PPL и без роста количества. Исключения составляют L4 и SOR. Защита действует всегда, когда она включена. Примеры — в [[Цены и согласование КП]].
 
-- `client_id`, `tariff_id`, `price` (Decimal), `valid_period` (`TSTZRANGE`, полуинтервал
+- `client_id`, `tariff_id`, `partner_client_price` (цена конечного клиента, `Numeric(10, 2)`), `valid_period` (`TSTZRANGE`, полуинтервал
   `[from, to)`; пустая верхняя граница — бессрочно), `source`.
-- `source` (`manual` | `order`) — кто завёл цену. Ручной ввод и автозапись живут по разным
-  правилам: ручную цену нельзя молча перекрыть другой ручной, а автоматическую ручной ввод
-  вправе подрезать, поглотить или разрезать. Значение хранится строкой под check-constraint,
-  прошлые записи проставлены как `manual`.
+- `source` (`manual` или `order`) сохраняет происхождение записи. В базе остаются прежние ручные цены. HTTP API запрещает ручное создание и требует глобального права `revoke_client_price` для снятия цены.
 - `ExcludeConstraint client_price_no_overlap` не даёт периодам одной пары
   `(клиент, тариф)` пересекаться. Из-за него запись всегда обрезает соседний период и
   вставляет новый **одной транзакцией**, а пара сериализуется advisory lock — у первой
   покупки строк ещё нет, и блокировать нечего.
-- Автоматически заведённая цена конечна по сроку; бессрочной остаётся только ручная.
+- `ClientPriceCrud.upsert_from_order` формирует период от покупки до ближайшей следующей записи. Без следующей записи период открыт. Повторная покупка по той же цене может продлить действующий период.
 
 ## Ролевая модель ЛКМ (LKM)
 
@@ -320,13 +338,12 @@ marker только у `approved` со ссылкой на классифика�
 
 - `lkm_users`: `ad_login`, `email?` (канонический delivery email писем согласования),
   `full_name`, `role` (`UserRole`:
-  `manager` | `presale` | `sales_lead` | `sales_director` | `finance_director` | `product_owner` | `lawyer` | `admin`), `first_login_at?`, `created_by_admin?`.
-- `lkm_permissions` (`codename`, `name`, 24 записи: 22 из БТ02 плюс
-  `skip_kp_approval_stage` и `reassign_kp_approval_stage`), `lkm_roles`
-  (`codename`, `name`).
+  `manager` | `presale` | `sales_lead` | `sales_director` | `finance_director` | `opp` | `product_owner` | `lawyer` | `admin`), `first_login_at?`, `created_by_admin?`.
+- Частичный уникальный индекс `uq_lkm_users_single_holder_role` ограничивает каждую из ролей `sales_director`, `finance_director` и `lawyer` одним сотрудником. Роль `opp` означает отдел поддержки продаж.
+- `lkm_permissions` и `lkm_roles` содержат `codename` и `name`. Миграция `d2555b000001` добавляет `edit_kp_prices` отдельно от `create_kp`. Доступные уровни проверяются по роли, отдельных прав для каждого L1–L4 нет.
 - Связки: `lkm_role_permissions` (набор прав роли), `lkm_user_permissions` (персональные права).
-- `lkm_user_permissions.scope_product_id` — зона ответственности назначения: `NULL` даёт
-  право на все продукты, заполненный ограничивает его одним продуктом. Уникальность
+- `lkm_user_permissions.scope_product_line_id` — зона ответственности назначения: `NULL` даёт
+  право на все продуктовые линейки, заполненный ограничивает его одной линейкой. Уникальность
   задана двумя частичными индексами: обычный ключ с nullable-колонкой не запретил бы два
   глобальных назначения, потому что NULL в Postgres не сравнивается сам с собой.
 - Пермиссии/роли и наборы засеваются миграциями `..._add_lkm_permissions.py` и

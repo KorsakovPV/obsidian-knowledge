@@ -1,18 +1,25 @@
 ---
 project: comet-backend
 created: 2026-07-21
-updated: 2026-09-24
+updated: 2026-12-11
 source: docs/offer_actions_rules.md
 tags: [project, research, deals, offers, approval]
 ---
 
-# Правила доступности действий: Сделка и Оффер (КП)
+# Offer Actions Rules
+
+## Правила доступности действий: Сделка и Оффер (КП)
 
 #research #project
 
-> Правила реализованы паттерном resolver'ов в `app/services/deal_actions/` и
-> `app/services/offer_actions/`. Общий контекст — в [[Architecture]] (раздел
-> «Согласование (approvals) и действия»), сущности — в [[Domain Model]].
+> [!info] Сверка с кодом 11.12.2026
+> Для сотрудника с доступом только к ценам в `actions.edit.action` приходит `edit_offer_prices`. При закреплении сделки за Pre-Sale учитываются роль и назначение. См. [[Цены и согласование КП]] и [[API]].
+
+Правила реализованы паттерном резолверов: `app/services/deal_actions/` и
+`app/services/offer_actions/` — состояние в `context.py`, правила в `resolvers.py`,
+оркестрация в `manager.py`.
+
+> Общий контекст — в [[Architecture]], сущности — в [[Domain Model]].
 > Связанная модель прав — [[LKM Role Model]]. Отступления от матрицы БТ 04.2 разобраны в
 > [[Доступность действий сделки и КП]].
 

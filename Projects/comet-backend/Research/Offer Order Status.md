@@ -1,14 +1,17 @@
 ---
 project: comet-backend
 created: 2026-08-05
-updated: 2026-09-28
+updated: 2026-12-16
 source: docs/offer_order_status.md
 tags: [project, research, offers, orders, itsm, status, order-processing]
 ---
 
 # Offer Order Status
 
-#research #offers #orders #itsm #status
+#project #research #offers #orders #itsm #status
+
+> [!info] Состояние на 16.12.2026
+> Пакетное чтение по `id__in` используется постоянно. В конфигурации остался размер пачки. Сохранённые статусы дополнительно обновляет фоновая задача `comet.sync_order_changes`. См. [[Фоновые задачи и миграции]]. Ниже сохранено исходное исследование.
 
 Связано: [[DFDEV-2052 Deal and Offer Status Contract]], [[API]], [[Domain Model]],
 [[Architecture]], [[Deal Contract Selection]], [[Preapproved Order Integration]].

@@ -1,17 +1,22 @@
 ---
 project: comet-backend
 created: 2026-08-18
-updated: 2026-09-24
+updated: 2026-12-11
 tags: [project, research, approval, pricing]
 source: docs/discount_base_and_personal_price.md
 ---
 
 # Discount Base and Personal Price
 
-#research #approval #pricing
+#project #research #approval #pricing
+
+> [!info] Сверка с кодом 11.12.2026
+> Ниже сохранён разбор первоначальной процентной модели и обсуждение DFDEV-2555. Актуальные правила для L4, PPL, SOR, пустой шкалы и роста количества — в [[Цены и согласование КП]]. Ручное создание PPL через [[API]] закрыто. Для снятия PPL требуется `revoke_client_price`.
 
 Связано: [[Architecture]], [[Domain Model]], [[API]], [[Preapproved Order Integration]],
 [[Sequential KP Approval Tickets]].
+
+## База скидки: прайс классификатора и персональная цена клиента
 
 Как выбирается величина, от которой считается скидка тарифа, и почему часть тарифов
 уходит без согласования. Заведено в DFDEV-2266.
@@ -87,7 +92,9 @@ source: docs/discount_base_and_personal_price.md
 `base_price`, `base_price_source` и `discount_percent` сохраняются в тарифе и попадают в
 `subject_snapshot` версии согласования. По ним постфактум видно, почему согласование
 потребовалось или нет: `client_price` в источнике означает «продано не ниже персональной
-цены клиента». Письмо согласующему подписывает базу соответственно — «персональная цена»
+цены клиента».
+
+Письмо согласующему подписывает базу соответственно — «персональная цена»
 вместо «прайс», иначе строка вводила бы в заблуждение.
 
 Величина замораживается в момент сохранения оффера: персональные цены читаются на «сейчас»

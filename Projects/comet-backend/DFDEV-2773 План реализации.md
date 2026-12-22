@@ -1,7 +1,7 @@
 ---
 project: comet-backend
 created: 2026-10-21
-updated: 2026-10-21
+updated: 2026-12-16
 tags: [project, plan, pre-tariff, pricing]
 ---
 
@@ -10,6 +10,9 @@ tags: [project, plan, pre-tariff, pricing]
 #project
 
 Источники: [DFDEV-2773](https://btask.beeline.ru/browse/DFDEV-2773), [парная фронтовая задача DFDEV-2829](https://btask.beeline.ru/browse/DFDEV-2829), [БТ 03.06](https://bwiki.beeline.ru/pages/viewpage.action?pageId=2650033656). Задача явно заменяет процентный ввод из §1 БТ рублёвыми ценами L1–L3. Правила для текста обоснования берём из §2 БТ.
+
+> [!info] Состояние Кометы на 16.12.2026
+> Проверка полной шкалы не-SOR на `submit` включена по умолчанию. Отдельного переключателя для выдачи пустого минимума нет. При нулевом минимуме обычного тарифа Комета возвращает `null`. Ниже сохранён первоначальный план перехода, актуальный контракт см. в [[API]].
 
 ## Согласованный результат
 

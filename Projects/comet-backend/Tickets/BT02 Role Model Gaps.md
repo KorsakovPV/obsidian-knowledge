@@ -1,7 +1,7 @@
 ---
 project: comet-backend
 created: 2026-07-23
-updated: 2026-08-24
+updated: 2026-11-12
 source: docs/lkm_role_model.md
 source_pdf: Attachments/БТ02_ Ролевая модель - Datafort DEV - Confluence.pdf
 tags: [project, tickets, lkm, permissions, rbac]
@@ -21,7 +21,7 @@ tags: [project, tickets, lkm, permissions, rbac]
 статус). В коде теперь 24 permissions — к 22 из БТ02 добавились
 `skip_kp_approval_stage` и `reassign_kp_approval_stage`, а миграция
 `..._narrow_approval_roles.py` сузила наборы прав ролей до «одна стадия — одна роль».
-Зона ответственности (`lkm_user_permissions.scope_product_id`) реализована.
+Зона ответственности по продуктовой линейке (`lkm_user_permissions.scope_product_line_id`) реализована.
 
 ## Ticket 1 — Перевести справочники ролей/permissions с `require_admin` на permission guards
 

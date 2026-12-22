@@ -5,7 +5,7 @@ updated: 2026-09-24
 tags: [project, ticket, classifier, cache, reliability]
 ---
 
-# DFDEV-2452 — защита классификатора от повторных запросов после сбоя
+# DFDEV-2452 Защита классификатора от повторных запросов после сбоя
 
 #project #ticket
 
