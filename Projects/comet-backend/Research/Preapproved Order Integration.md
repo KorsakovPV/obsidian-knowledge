@@ -12,7 +12,7 @@ tags: [project, research, order-processing, integration, approval]
 
 #research #project
 
-См. [[Architecture#Схема взаимодействия сервисов|схему интеграций]] и
+См. [[Комета и Order Processing|схему взаимодействия Кометы с ОП]] и
 [[API#Отправка сделки в Order Processing|контракт Кометы с ОП]].
 
 > [!info] Сверка 16.12.2026

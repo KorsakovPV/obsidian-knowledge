@@ -187,7 +187,7 @@ Skip доступен только для optional stage, reassign — толь�
 | `GET /api/v2/orders/changes` | Получить изменения статусов для фоновой синхронизации |
 
 Внедрение БЗ запускается через API ОП. Комета получает статусы ITSM через ОП. См.
-[[Architecture#Схема взаимодействия сервисов]] и [[Preapproved Order Integration]].
+[[Комета и Order Processing]] и [[Preapproved Order Integration]].
 
 ### Список сделок рабочего места менеджера
 
